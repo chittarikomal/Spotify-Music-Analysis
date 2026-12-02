@@ -17,109 +17,282 @@ st.set_page_config(
 )
 
 # =====================================================
-# SPOTIFY DARK THEME
+# THEME SETTINGS
 # =====================================================
 
-px.defaults.template = "plotly_dark"
+if "theme" not in st.session_state:
+    st.session_state.theme = "Dark"
 
-st.markdown("""
+st.sidebar.title("🎧 Spotify Music Insights")
+
+theme = st.sidebar.radio(
+    "Choose Appearance",
+    ["Dark", "Light"],
+    index=0 if st.session_state.theme == "Dark" else 1,
+    horizontal=True
+)
+
+st.session_state.theme = theme
+
+if theme == "Dark":
+    BG = "#101010"
+    SIDEBAR = "#181818"
+    CARD = "#202020"
+    TEXT = "#FFFFFF"
+    MUTED = "#BBBBBB"
+    BORDER = "#383838"
+    GREEN = "#1DB954"
+    INPUT = "#252525"
+    PLOT = "#101010"
+    GRID = "#444444"
+else:
+    BG = "#F5F7F5"
+    SIDEBAR = "#FFFFFF"
+    CARD = "#FFFFFF"
+    TEXT = "#202020"
+    MUTED = "#666666"
+    BORDER = "#DDDDDD"
+    GREEN = "#168B43"
+    INPUT = "#FFFFFF"
+    PLOT = "#FFFFFF"
+    GRID = "#E5E5E5"
+
+# =====================================================
+# GLOBAL CSS - ALL SECTIONS
+# =====================================================
+
+st.markdown(f"""
 <style>
 
 /* Main application */
-.stApp {
-    background-color: #101010;
-    color: #FFFFFF;
-}
+.stApp {{
+    background-color: {BG} !important;
+    color: {TEXT} !important;
+}}
 
-/* Main content text */
+/* Main content area */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {{
+    background-color: {BG} !important;
+    color: {TEXT} !important;
+}}
+
+/* General text */
 .stApp p,
 .stApp label,
+.stApp span,
 .stApp li,
-.stApp .stMarkdown {
-    color: #F1F1F1;
-}
+.stApp small,
+.stApp .stMarkdown,
+.stApp [data-testid="stCaptionContainer"] {{
+    color: {TEXT} !important;
+}}
 
-/* Headings */
-h1, h2, h3, h4 {
-    color: #1DB954 !important;
-}
+/* All headings */
+.stApp h1,
+.stApp h2,
+.stApp h3,
+.stApp h4,
+.stApp h5,
+.stApp h6 {{
+    color: {GREEN} !important;
+}}
 
 /* Sidebar */
-[data-testid="stSidebar"] {
-    background-color: #181818;
-}
+[data-testid="stSidebar"] {{
+    background-color: {SIDEBAR} !important;
+}}
 
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-}
+[data-testid="stSidebar"] * {{
+    color: {TEXT} !important;
+}}
+
+/* Sidebar divider */
+[data-testid="stSidebar"] hr {{
+    border-color: {BORDER} !important;
+}}
 
 /* Metric cards */
-[data-testid="stMetric"] {
-    background-color: #202020;
-    padding: 18px;
+[data-testid="stMetric"] {{
+    background-color: {CARD} !important;
+    border: 1px solid {BORDER} !important;
     border-radius: 12px;
-    border: 1px solid #303030;
-}
+    padding: 18px;
+}}
 
-[data-testid="stMetricLabel"] {
-    color: #BBBBBB !important;
-}
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p {{
+    color: {MUTED} !important;
+}}
 
-[data-testid="stMetricValue"] {
-    color: #1DB954 !important;
-}
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] div {{
+    color: {GREEN} !important;
+}}
 
 /* Buttons */
-.stButton button {
-    background-color: #1DB954;
+.stButton button {{
+    background-color: {GREEN} !important;
     color: #FFFFFF !important;
-    border: none;
+    border: none !important;
     border-radius: 8px;
     font-weight: bold;
-}
+}}
 
-.stButton button:hover {
-    background-color: #169c46;
+.stButton button p {{
     color: #FFFFFF !important;
-}
+}}
 
-/* Text inputs */
-.stTextInput input {
-    background-color: #252525 !important;
-    color: #FFFFFF !important;
-    border: 1px solid #444444;
-}
+.stButton button:hover {{
+    opacity: 0.85;
+}}
+
+/* Text input */
+.stTextInput input,
+.stNumberInput input,
+.stTextArea textarea {{
+    background-color: {INPUT} !important;
+    color: {TEXT} !important;
+    border: 1px solid {BORDER} !important;
+}}
+
+/* Input placeholders */
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {{
+    color: {MUTED} !important;
+}}
 
 /* Select boxes */
-.stSelectbox div[data-baseweb="select"] {
-    background-color: #252525;
-    color: #FFFFFF;
-}
+[data-baseweb="select"] > div {{
+    background-color: {INPUT} !important;
+    color: {TEXT} !important;
+    border-color: {BORDER} !important;
+}}
+
+[data-baseweb="select"] input {{
+    color: {TEXT} !important;
+}}
+
+/* Dropdown menus */
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[data-baseweb="list"] {{
+    background-color: {CARD} !important;
+}}
+
+[data-baseweb="popover"] * {{
+    color: {TEXT} !important;
+}}
+
+/* Radio buttons */
+.stRadio label,
+.stCheckbox label {{
+    color: {TEXT} !important;
+}}
+
+/* Slider */
+[data-testid="stSlider"] {{
+    color: {GREEN} !important;
+}}
 
 /* File uploader */
-[data-testid="stFileUploader"] {
-    background-color: #202020;
+[data-testid="stFileUploader"] {{
+    background-color: {CARD} !important;
+    border: 1px solid {BORDER} !important;
     border-radius: 10px;
-}
+}}
 
-/* Dataframes */
-[data-testid="stDataFrame"] {
-    border: 1px solid #333333;
-}
+[data-testid="stFileUploader"] * {{
+    color: {TEXT} !important;
+}}
+
+/* Dataframes and tables */
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {{
+    background-color: {CARD} !important;
+    color: {TEXT} !important;
+    border: 1px solid {BORDER} !important;
+}}
+
+/* Expanders */
+[data-testid="stExpander"] {{
+    background-color: {CARD} !important;
+    border: 1px solid {BORDER} !important;
+}}
+
+[data-testid="stExpander"] summary {{
+    color: {TEXT} !important;
+}}
+
+/* Alerts */
+[data-testid="stAlert"] {{
+    border-radius: 10px;
+}}
 
 /* Horizontal lines */
-hr {
-    border-color: #444444;
-}
+hr {{
+    border-color: {BORDER} !important;
+}}
 
 /* Links */
-a {
-    color: #1DB954 !important;
-}
+a {{
+    color: {GREEN} !important;
+}}
+
+/* Footer */
+.footer {{
+    text-align: center;
+    padding: 20px;
+    color: {MUTED};
+}}
+
+.footer h3 {{
+    color: {GREEN} !important;
+}}
 
 </style>
 """, unsafe_allow_html=True)
 
+# =====================================================
+# PLOTLY THEME HELPER
+# =====================================================
+
+def style_chart(fig):
+
+    fig.update_layout(
+        paper_bgcolor=PLOT,
+        plot_bgcolor=PLOT,
+        font=dict(
+            color=TEXT,
+            size=13
+        ),
+        title_font=dict(
+            color=GREEN,
+            size=20
+        ),
+        legend=dict(
+            font=dict(color=TEXT)
+        ),
+        xaxis=dict(
+            color=TEXT,
+            gridcolor=GRID,
+            zerolinecolor=GRID
+        ),
+        yaxis=dict(
+            color=TEXT,
+            gridcolor=GRID,
+            zerolinecolor=GRID
+        ),
+        margin=dict(
+            l=20,
+            r=20,
+            t=60,
+            b=30
+        )
+    )
+
+    return fig
 
 # =====================================================
 # HEADER
@@ -135,12 +308,12 @@ st.write(
     "An interactive music analysis platform using the Spotify Tracks Dataset."
 )
 
-
 # =====================================================
 # DATA UPLOAD
 # =====================================================
 
-st.sidebar.title("🎧 Navigation")
+st.sidebar.markdown("---")
+st.sidebar.subheader("📂 Upload Dataset")
 
 uploaded_file = st.sidebar.file_uploader(
     "Upload Spotify CSV Dataset",
@@ -148,13 +321,16 @@ uploaded_file = st.sidebar.file_uploader(
 )
 
 if uploaded_file is None:
-    st.info("Please upload your Spotify Tracks CSV dataset using the sidebar.")
+
+    st.info(
+        "Please upload your Spotify Tracks CSV dataset using the sidebar."
+    )
+
+    st.markdown("### Dataset Information")
+
+    st.write("Your dataset should contain columns such as:")
 
     st.markdown("""
-    ### Dataset Information
-
-    Upload your Spotify Tracks Dataset containing columns such as:
-
     - track_name
     - artists
     - popularity
@@ -168,7 +344,6 @@ if uploaded_file is None:
 
     st.stop()
 
-
 # =====================================================
 # LOAD DATA
 # =====================================================
@@ -177,18 +352,15 @@ if uploaded_file is None:
 def load_data(file):
     return pd.read_csv(file)
 
-
 try:
     df = load_data(uploaded_file)
 except Exception as e:
     st.error(f"Unable to read the CSV file: {e}")
     st.stop()
 
-
 if df.empty:
     st.error("The uploaded dataset is empty.")
     st.stop()
-
 
 # =====================================================
 # DATA CLEANING
@@ -209,7 +381,6 @@ if missing_columns:
         + ", ".join(missing_columns)
     )
     st.stop()
-
 
 df = df.drop_duplicates().copy()
 
@@ -259,7 +430,6 @@ df["duration_min"] = df["duration_ms"] / 60000
 df["track_name"] = df["track_name"].fillna("Unknown")
 df["artists"] = df["artists"].fillna("Unknown")
 
-
 # =====================================================
 # MOOD DETECTION
 # =====================================================
@@ -269,7 +439,6 @@ if "energy" not in df.columns:
 
 if "valence" not in df.columns:
     df["valence"] = 0
-
 
 def detect_mood(row):
 
@@ -291,13 +460,13 @@ def detect_mood(row):
     else:
         return "Balanced"
 
-
 df["mood"] = df.apply(detect_mood, axis=1)
-
 
 # =====================================================
 # SIDEBAR NAVIGATION
 # =====================================================
+
+st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
     "Choose a Section",
@@ -318,7 +487,6 @@ st.sidebar.write(
     f"🎵 Total Records: {len(df):,}"
 )
 
-
 # =====================================================
 # 1. DASHBOARD
 # =====================================================
@@ -329,25 +497,10 @@ if page == "Dashboard":
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric(
-        "Total Songs",
-        f"{len(df):,}"
-    )
-
-    col2.metric(
-        "Total Artists",
-        f"{df['artists'].nunique():,}"
-    )
-
-    col3.metric(
-        "Total Genres",
-        f"{df['track_genre'].nunique():,}"
-    )
-
-    col4.metric(
-        "Average Popularity",
-        f"{df['popularity'].mean():.1f}"
-    )
+    col1.metric("Total Songs", f"{len(df):,}")
+    col2.metric("Total Artists", f"{df['artists'].nunique():,}")
+    col3.metric("Total Genres", f"{df['track_genre'].nunique():,}")
+    col4.metric("Average Popularity", f"{df['popularity'].mean():.1f}")
 
     st.markdown("---")
 
@@ -357,10 +510,7 @@ if page == "Dashboard":
 
         st.subheader("🔥 Top 10 Popular Songs")
 
-        top_songs = df.nlargest(
-            10,
-            "popularity"
-        )
+        top_songs = df.nlargest(10, "popularity")
 
         fig = px.bar(
             top_songs,
@@ -373,14 +523,11 @@ if page == "Dashboard":
         )
 
         fig.update_layout(
-            yaxis={"categoryorder": "total ascending"},
-            paper_bgcolor="#101010",
-            plot_bgcolor="#101010",
-            font_color="white"
+            yaxis={"categoryorder": "total ascending"}
         )
 
         st.plotly_chart(
-            fig,
+            style_chart(fig),
             use_container_width=True
         )
 
@@ -388,11 +535,7 @@ if page == "Dashboard":
 
         st.subheader("🎼 Top 10 Genres")
 
-        genre_counts = (
-            df["track_genre"]
-            .value_counts()
-            .head(10)
-        )
+        genre_counts = df["track_genre"].value_counts().head(10)
 
         fig = px.pie(
             values=genre_counts.values,
@@ -401,13 +544,8 @@ if page == "Dashboard":
             hole=0.4
         )
 
-        fig.update_layout(
-            paper_bgcolor="#101010",
-            font_color="white"
-        )
-
         st.plotly_chart(
-            fig,
+            style_chart(fig),
             use_container_width=True
         )
 
@@ -425,16 +563,8 @@ if page == "Dashboard":
 
     if available_features:
 
-        feature_data = (
-            df[available_features]
-            .mean()
-            .reset_index()
-        )
-
-        feature_data.columns = [
-            "Audio Feature",
-            "Average Value"
-        ]
+        feature_data = df[available_features].mean().reset_index()
+        feature_data.columns = ["Audio Feature", "Average Value"]
 
         fig = px.bar(
             feature_data,
@@ -444,17 +574,10 @@ if page == "Dashboard":
             title="Average Audio Features"
         )
 
-        fig.update_layout(
-            paper_bgcolor="#101010",
-            plot_bgcolor="#101010",
-            font_color="white"
-        )
-
         st.plotly_chart(
-            fig,
+            style_chart(fig),
             use_container_width=True
         )
-
 
 # =====================================================
 # 2. TOP SONGS
@@ -471,24 +594,18 @@ elif page == "Top Songs":
         10
     )
 
-    top_songs = df.nlargest(
-        limit,
-        "popularity"
-    )
-
-    display_columns = [
-        col for col in [
-            "track_name",
-            "artists",
-            "track_genre",
-            "popularity",
-            "duration_min"
-        ]
-        if col in df.columns
-    ]
+    top_songs = df.nlargest(limit, "popularity")
 
     st.dataframe(
-        top_songs[display_columns].reset_index(drop=True),
+        top_songs[
+            [
+                "track_name",
+                "artists",
+                "track_genre",
+                "popularity",
+                "duration_min"
+            ]
+        ].reset_index(drop=True),
         use_container_width=True,
         hide_index=True
     )
@@ -504,17 +621,13 @@ elif page == "Top Songs":
     )
 
     fig.update_layout(
-        yaxis={"categoryorder": "total ascending"},
-        paper_bgcolor="#101010",
-        plot_bgcolor="#101010",
-        font_color="white"
+        yaxis={"categoryorder": "total ascending"}
     )
 
     st.plotly_chart(
-        fig,
+        style_chart(fig),
         use_container_width=True
     )
-
 
 # =====================================================
 # 3. GENRE ANALYSIS
@@ -530,10 +643,7 @@ elif page == "Genre Analysis":
         .reset_index()
     )
 
-    genre_counts.columns = [
-        "Genre",
-        "Number of Songs"
-    ]
+    genre_counts.columns = ["Genre", "Number of Songs"]
 
     st.subheader("Songs in Each Genre")
 
@@ -546,14 +656,8 @@ elif page == "Genre Analysis":
         color_continuous_scale=["#146B36", "#1DB954"]
     )
 
-    fig.update_layout(
-        paper_bgcolor="#101010",
-        plot_bgcolor="#101010",
-        font_color="white"
-    )
-
     st.plotly_chart(
-        fig,
+        style_chart(fig),
         use_container_width=True
     )
 
@@ -581,22 +685,14 @@ elif page == "Genre Analysis":
         color_continuous_scale=["#146B36", "#1DB954"]
     )
 
-    fig.update_layout(
-        paper_bgcolor="#101010",
-        plot_bgcolor="#101010",
-        font_color="white"
-    )
-
     st.plotly_chart(
-        fig,
+        style_chart(fig),
         use_container_width=True
     )
 
     st.subheader("Explore a Genre")
 
-    genres = sorted(
-        df["track_genre"].dropna().unique()
-    )
+    genres = sorted(df["track_genre"].dropna().unique())
 
     selected_genre = st.selectbox(
         "Choose Genre",
@@ -614,16 +710,13 @@ elif page == "Genre Analysis":
     st.dataframe(
         genre_songs[
             ["track_name", "artists", "popularity"]
-        ]
-        .sort_values(
+        ].sort_values(
             "popularity",
             ascending=False
-        )
-        .head(20),
+        ).head(20),
         use_container_width=True,
         hide_index=True
     )
-
 
 # =====================================================
 # 4. ARTIST ANALYSIS
@@ -636,13 +729,10 @@ elif page == "Artist Analysis":
     artist_data = df.copy()
 
     artist_data["artist_list"] = (
-        artist_data["artists"]
-        .str.split(r";|,")
+        artist_data["artists"].str.split(r";|,")
     )
 
-    artist_data = artist_data.explode(
-        "artist_list"
-    )
+    artist_data = artist_data.explode("artist_list")
 
     artist_data["artist_list"] = (
         artist_data["artist_list"].str.strip()
@@ -670,23 +760,18 @@ elif page == "Artist Analysis":
     )
 
     fig.update_layout(
-        yaxis={"categoryorder": "total ascending"},
-        paper_bgcolor="#101010",
-        plot_bgcolor="#101010",
-        font_color="white"
+        yaxis={"categoryorder": "total ascending"}
     )
 
     st.plotly_chart(
-        fig,
+        style_chart(fig),
         use_container_width=True
     )
 
     st.subheader("Explore an Artist")
 
     artists = sorted(
-        artist_data["artist_list"]
-        .dropna()
-        .unique()
+        artist_data["artist_list"].dropna().unique()
     )
 
     selected_artist = st.selectbox(
@@ -715,7 +800,6 @@ elif page == "Artist Analysis":
         hide_index=True
     )
 
-
 # =====================================================
 # 5. MOOD DETECTION
 # =====================================================
@@ -729,9 +813,7 @@ elif page == "Mood Detection":
     )
 
     mood_counts = (
-        df["mood"]
-        .value_counts()
-        .reset_index()
+        df["mood"].value_counts().reset_index()
     )
 
     mood_counts.columns = [
@@ -747,13 +829,8 @@ elif page == "Mood Detection":
         hole=0.4
     )
 
-    fig.update_layout(
-        paper_bgcolor="#101010",
-        font_color="white"
-    )
-
     st.plotly_chart(
-        fig,
+        style_chart(fig),
         use_container_width=True
     )
 
@@ -784,7 +861,6 @@ elif page == "Mood Detection":
         hide_index=True
     )
 
-
 # =====================================================
 # 6. SONG RECOMMENDATIONS
 # =====================================================
@@ -794,8 +870,8 @@ elif page == "Song Recommendations":
     st.header("✨ Song Recommendation System")
 
     st.write(
-        "Find songs with similar audio characteristics "
-        "using a machine learning nearest-neighbors model."
+        "Find songs with similar audio characteristics using "
+        "a machine learning nearest-neighbors model."
     )
 
     features = [
@@ -894,7 +970,6 @@ elif page == "Song Recommendations":
                 hide_index=True
             )
 
-
 # =====================================================
 # 7. SEARCH SONGS
 # =====================================================
@@ -944,10 +1019,7 @@ elif page == "Search Songs":
 
         else:
 
-            st.warning(
-                "No matching songs found."
-            )
-
+            st.warning("No matching songs found.")
 
 # =====================================================
 # FOOTER
@@ -955,20 +1027,10 @@ elif page == "Search Songs":
 
 st.markdown("---")
 
-st.markdown(
-    """
-    <div style="text-align:center; padding:15px;">
-        <h4 style="color:#1DB954;">
-            🎵 Spotify Music Insights
-        </h4>
-        <p style="color:#BBBBBB;">
-            Built using Python | Streamlit | Pandas |
-            Plotly | Scikit-learn
-        </p>
-        <p style="color:#888888;">
-            Music Data Analysis and Recommendation Platform
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+st.markdown(f"""
+<div class="footer">
+    <h3>🎵 Spotify Music Insights</h3>
+    <p>Built using Python | Streamlit | Pandas | Plotly | Scikit-learn</p>
+    <p>Music Data Analysis and Recommendation Platform</p>
+</div>
+""", unsafe_allow_html=True)
