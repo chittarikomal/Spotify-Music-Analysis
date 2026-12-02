@@ -1,734 +1,724 @@
 
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
-from sklearn.neighbors import NearestNeighbors
+import io
 from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import NearestNeighbors
 
-# ==================================================
+# --------------------------------------------------
 # PAGE CONFIGURATION
-# ==================================================
+# --------------------------------------------------
 
 st.set_page_config(
     page_title="Spotify Music Insights",
-    page_icon="🎵",
+    page_icon="🎧",
     layout="wide"
 )
 
-# ==================================================
-# THEME SETTINGS
-# ==================================================
+# --------------------------------------------------
+# SESSION STATE
+# --------------------------------------------------
 
 if "theme" not in st.session_state:
     st.session_state.theme = "Dark"
 
-theme = st.sidebar.radio(
-    "🎨 Choose Appearance",
-    ["Dark", "Light"],
-    index=0 if st.session_state.theme == "Dark" else 1
-)
+if "playlist" not in st.session_state:
+    st.session_state.playlist = []
 
-st.session_state.theme = theme
+if "uploaded_data" not in st.session_state:
+    st.session_state.uploaded_data = None
 
-if theme == "Dark":
-    BG = "#0E1117"
-    SIDEBAR = "#161B22"
-    CARD = "#1E2633"
-    INPUT_BG = "#263244"
-    TEXT = "#F0F2F6"
-    MUTED = "#B8C0CC"
-    BORDER = "#394454"
-    ACCENT = "#1DB954"
-    PLOT_BG = "#1E2633"
-    GRID = "#394454"
+# --------------------------------------------------
+# THEME SETTINGS
+# --------------------------------------------------
+
+if st.session_state.theme == "Dark":
+    bg = "#101010"
+    card = "#1C1C1C"
+    text = "#FFFFFF"
+    muted = "#BDBDBD"
+    input_bg = "#292929"
+    border = "#444444"
 else:
-    BG = "#F5F7FA"
-    SIDEBAR = "#FFFFFF"
-    CARD = "#FFFFFF"
-    INPUT_BG = "#FFFFFF"
-    TEXT = "#202938"
-    MUTED = "#526071"
-    BORDER = "#D5DCE5"
-    ACCENT = "#138A43"
-    PLOT_BG = "#FFFFFF"
-    GRID = "#E1E6ED"
+    bg = "#F5F7F5"
+    card = "#FFFFFF"
+    text = "#171717"
+    muted = "#555555"
+    input_bg = "#FFFFFF"
+    border = "#CCCCCC"
 
-# ==================================================
-# GLOBAL CSS
-# ==================================================
+accent = "#1DB954"
+
+# --------------------------------------------------
+# CUSTOM CSS
+# --------------------------------------------------
 
 st.markdown(f"""
 <style>
 
 .stApp {{
-    background-color: {BG};
-    color: {TEXT};
+    background-color: {bg};
+    color: {text};
 }}
 
-[data-testid="stSidebar"] {{
-    background-color: {SIDEBAR};
+[data-testid="stAppViewContainer"] {{
+    background-color: {bg};
 }}
 
-[data-testid="stSidebar"] * {{
-    color: {TEXT} !important;
+[data-testid="stHeader"] {{
+    background-color: {bg};
 }}
 
-h1, h2, h3, h4, h5, h6,
-p, label, li {{
-    color: {TEXT} !important;
+section[data-testid="stSidebar"] {{
+    background-color: {card};
 }}
 
-.stCaption, small {{
-    color: {MUTED} !important;
+section[data-testid="stSidebar"] * {{
+    color: {text};
+}}
+
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3 {{
+    color: {accent} !important;
+}}
+
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] span,
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {{
+    color: {text} !important;
+}}
+
+.stMarkdown, .stMarkdown p, .stMarkdown li {{
+    color: {text};
+}}
+
+h1, h2, h3, h4, h5, h6 {{
+    color: {text};
 }}
 
 [data-testid="stMetric"] {{
-    background-color: {CARD};
-    border: 1px solid {BORDER};
-    padding: 18px;
+    background-color: {card};
+    border: 1px solid {border};
+    padding: 15px;
     border-radius: 12px;
 }}
 
-[data-testid="stMetricLabel"] {{
-    color: {MUTED} !important;
+[data-testid="stMetricLabel"],
+[data-testid="stMetricValue"],
+[data-testid="stMetricDelta"] {{
+    color: {text} !important;
 }}
 
-[data-testid="stMetricValue"] {{
-    color: {TEXT} !important;
+input, textarea {{
+    background-color: {input_bg} !important;
+    color: {text} !important;
+    border: 1px solid {border} !important;
 }}
 
-/* File uploader */
-
-[data-testid="stFileUploader"] {{
-    background-color: {CARD} !important;
-    border: 1px solid {BORDER} !important;
-    border-radius: 12px;
-    padding: 12px;
-}}
-
-[data-testid="stFileUploaderDropzone"] {{
-    background-color: {INPUT_BG} !important;
-    border: 2px dashed {ACCENT} !important;
-    border-radius: 10px;
-}}
-
-[data-testid="stFileUploaderDropzone"] * {{
-    color: {TEXT} !important;
-}}
-
-[data-testid="stFileUploaderDropzone"] button {{
-    background-color: {ACCENT} !important;
-    color: white !important;
-}}
-
-/* Inputs */
-
-.stTextInput input,
-.stNumberInput input,
 [data-baseweb="select"] > div {{
-    background-color: {INPUT_BG} !important;
-    color: {TEXT} !important;
-    border-color: {BORDER} !important;
+    background-color: {input_bg} !important;
+    color: {text} !important;
+    border-color: {border} !important;
 }}
 
-input::placeholder {{
-    color: {MUTED} !important;
+[data-baseweb="select"] input,
+[data-baseweb="select"] span,
+[data-baseweb="select"] div {{
+    color: {text} !important;
 }}
-
-/* Dropdown options */
 
 [data-baseweb="popover"],
-[data-baseweb="menu"] {{
-    background-color: {CARD} !important;
+[data-baseweb="menu"],
+[data-baseweb="popover"] ul {{
+    background-color: {card} !important;
 }}
 
-[data-baseweb="menu"] * {{
-    color: {TEXT} !important;
+[data-baseweb="menu"] *,
+[role="option"] {{
+    color: {text} !important;
+    background-color: {card} !important;
 }}
 
-/* Buttons */
+[data-baseweb="menu"] [aria-selected="true"],
+[role="option"]:hover {{
+    background-color: {accent} !important;
+    color: #FFFFFF !important;
+}}
 
-.stButton button {{
-    background-color: {ACCENT};
+.stButton > button,
+.stDownloadButton > button {{
+    background-color: {accent};
     color: white !important;
     border: none;
     border-radius: 8px;
     font-weight: bold;
 }}
 
-.stButton button:hover {{
-    opacity: 0.85;
+.stButton > button:hover,
+.stDownloadButton > button:hover {{
+    background-color: #169c46;
+    color: white !important;
 }}
 
-/* Tabs */
-
-.stTabs [data-baseweb="tab"] {{
-    color: {TEXT} !important;
+[data-testid="stDataFrame"] {{
+    border: 1px solid {border};
 }}
 
-.stTabs [aria-selected="true"] {{
-    color: {ACCENT} !important;
+[data-testid="stSlider"] *,
+[data-testid="stRadio"] *,
+[data-testid="stCheckbox"] * {{
+    color: {text} !important;
 }}
 
 hr {{
-    border-color: {BORDER};
+    border-color: {border};
+}}
+
+.spotify-title {{
+    color: {accent};
+    font-size: 43px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}}
+
+.small-note {{
+    color: {muted};
+    font-size: 13px;
 }}
 
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================================
-# CHART STYLING
-# ==================================================
+# --------------------------------------------------
+# HEADER AND THEME SELECTOR
+# --------------------------------------------------
 
-def style_chart(fig):
+header_left, header_right = st.columns([5, 1.5])
 
-    fig.update_layout(
-        paper_bgcolor=PLOT_BG,
-        plot_bgcolor=PLOT_BG,
-        font=dict(color=TEXT, size=12),
-        title_font=dict(color=TEXT, size=18),
-        legend=dict(font=dict(color=TEXT)),
-        xaxis=dict(
-            color=TEXT,
-            gridcolor=GRID,
-            zerolinecolor=GRID,
-            title_font=dict(color=TEXT)
-        ),
-        yaxis=dict(
-            color=TEXT,
-            gridcolor=GRID,
-            zerolinecolor=GRID,
-            title_font=dict(color=TEXT)
-        ),
-        margin=dict(l=25, r=25, t=55, b=30)
+with header_left:
+    st.markdown(
+        '<div class="spotify-title">🎧 Spotify Music Insights</div>',
+        unsafe_allow_html=True
     )
 
-    return fig
+with header_right:
+    st.markdown('<div style="height: 12px"></div>',
+                unsafe_allow_html=True)
 
-
-# ==================================================
-# TABLE STYLING
-# ==================================================
-
-def show_table(data, height=400):
-
-    if data.empty:
-        st.info("No records available.")
-        return
-
-    styled = (
-        data.style
-        .format(na_rep="-")
-        .set_properties(**{
-            "background-color": CARD,
-            "color": TEXT,
-            "border-color": BORDER,
-            "text-align": "left"
-        })
-        .set_table_styles([
-            {
-                "selector": "th",
-                "props": [
-                    ("background-color", INPUT_BG),
-                    ("color", TEXT),
-                    ("border-color", BORDER),
-                    ("font-weight", "bold")
-                ]
-            },
-            {
-                "selector": "td",
-                "props": [
-                    ("border-color", BORDER),
-                    ("color", TEXT)
-                ]
-            }
-        ])
+    selected_theme = st.selectbox(
+        "Appearance",
+        ["Dark", "Light"],
+        index=0 if st.session_state.theme == "Dark" else 1,
+        key="appearance_selector"
     )
 
-    st.dataframe(
-        styled,
-        use_container_width=True,
-        height=height,
-        hide_index=True
-    )
-
-
-# ==================================================
-# HEADER
-# ==================================================
-
-st.title("🎵 Spotify Music Insights")
+    if selected_theme != st.session_state.theme:
+        st.session_state.theme = selected_theme
+        st.rerun()
 
 st.markdown(
-    "Explore songs, artists, genres, moods and personalized recommendations."
+    '<p class="small-note">Explore songs, artists, genres and music trends.</p>',
+    unsafe_allow_html=True
 )
 
 st.divider()
 
-# ==================================================
-# DATASET UPLOAD
-# ==================================================
+# --------------------------------------------------
+# DATA LOADING
+# --------------------------------------------------
 
-st.sidebar.header("📂 Upload Dataset")
+@st.cache_data
+def load_default_data():
+    return pd.read_csv("dataset.csv")
 
-uploaded_file = st.sidebar.file_uploader(
-    "Upload your Spotify CSV dataset",
-    type=["csv"]
+@st.cache_data
+def load_uploaded_data(file_bytes):
+    return pd.read_csv(io.BytesIO(file_bytes))
+
+# --------------------------------------------------
+# SIDEBAR: DATASET SETTINGS
+# --------------------------------------------------
+
+st.sidebar.title("⚙️ Dataset Settings")
+
+data_source = st.sidebar.radio(
+    "Choose Dataset Source",
+    ["Default Dataset", "Upload CSV"]
 )
 
-if uploaded_file is None:
+df = None
 
-    st.title("Welcome to Spotify Music Insights! 🎧")
+if data_source == "Default Dataset":
+    try:
+        df = load_default_data()
+        st.sidebar.success("Default dataset loaded!")
+    except FileNotFoundError:
+        st.sidebar.error(
+            "dataset.csv not found. Place it in the same folder as app.py."
+        )
+    except Exception as e:
+        st.sidebar.error(f"Could not load dataset: {e}")
 
-    st.info(
-        "Upload your Spotify CSV dataset using the sidebar "
-        "to explore your music insights."
+else:
+    uploaded_file = st.sidebar.file_uploader(
+        "Upload your Spotify CSV file",
+        type=["csv"]
     )
 
-    st.subheader("Features Available")
+    if uploaded_file is not None:
+        try:
+            df = load_uploaded_data(uploaded_file.getvalue())
+            st.sidebar.success("CSV uploaded successfully!")
+        except Exception as e:
+            st.sidebar.error(f"Upload error: {e}")
 
-    st.write("📊 Dashboard – Explore overall music statistics")
-    st.write("🔥 Top Songs – Discover popular songs")
-    st.write("🎼 Genre Analysis – Compare music genres")
-    st.write("🎤 Artist Analysis – Explore artists")
-    st.write("😊 Mood Detection – Understand song moods")
-    st.write("🤖 Song Recommendations – Find similar songs")
-    st.write("🔍 Search Songs – Search your music dataset")
-
+if df is None:
+    st.info(
+        "Please load the default dataset or upload a CSV file using the sidebar."
+    )
     st.stop()
 
+# --------------------------------------------------
+# DATA CLEANING AND COLUMN PREPARATION
+# --------------------------------------------------
 
-# ==================================================
-# LOAD DATASET
-# ==================================================
+df.columns = (
+    df.columns.astype(str)
+    .str.strip()
+    .str.lower()
+    .str.replace(" ", "_")
+)
 
-try:
-    df = pd.read_csv(uploaded_file)
-    df.columns = df.columns.str.strip().str.lower()
+# Support common alternative column names
+column_aliases = {
+    "name": "track_name",
+    "song_name": "track_name",
+    "track": "track_name",
+    "artist": "artists",
+    "artist_name": "artists",
+    "genre": "track_genre",
+    "year": "released_year",
+    "duration": "duration_ms"
+}
 
-except Exception as e:
-    st.error(f"Unable to read dataset: {e}")
-    st.stop()
+for old_name, new_name in column_aliases.items():
+    if old_name in df.columns and new_name not in df.columns:
+        df.rename(columns={old_name: new_name}, inplace=True)
 
+# Add columns if they are missing
+default_columns = {
+    "track_name": "Unknown Song",
+    "artists": "Unknown Artist",
+    "track_genre": "Unknown Genre",
+    "popularity": 0,
+    "energy": 0,
+    "valence": 0,
+    "danceability": 0,
+    "tempo": 0,
+    "duration_ms": 0,
+    "acousticness": 0,
+    "instrumentalness": 0,
+    "liveness": 0,
+    "speechiness": 0
+}
 
-required_columns = ["track_name", "artists"]
+for column, default_value in default_columns.items():
+    if column not in df.columns:
+        df[column] = default_value
 
-missing = [
-    col for col in required_columns
-    if col not in df.columns
+# Clean text columns
+for column in ["track_name", "artists", "track_genre"]:
+    df[column] = df[column].fillna("Unknown").astype(str)
+
+# Convert numerical columns
+numeric_columns = [
+    "popularity", "energy", "valence", "danceability",
+    "tempo", "duration_ms", "acousticness",
+    "instrumentalness", "liveness", "speechiness"
 ]
 
-if missing:
-    st.error("Missing required columns: " + ", ".join(missing))
+for column in numeric_columns:
+    df[column] = pd.to_numeric(df[column], errors="coerce").fillna(0)
+
+# Remove or retain duplicates
+st.sidebar.subheader("Data Cleaning")
+
+duplicate_option = st.sidebar.selectbox(
+    "Duplicate Handling",
+    ["Remove Duplicates", "Keep All Rows"]
+)
+
+if duplicate_option == "Remove Duplicates":
+    df = df.drop_duplicates()
+
+df = df.reset_index(drop=True)
+
+# --------------------------------------------------
+# ADVANCED FILTERS
+# --------------------------------------------------
+
+st.sidebar.divider()
+st.sidebar.title("🔍 Advanced Filters")
+
+min_popularity = st.sidebar.slider(
+    "Minimum Popularity",
+    min_value=0,
+    max_value=100,
+    value=0
+)
+
+available_genres = sorted(
+    df["track_genre"].dropna().unique().tolist()
+)
+
+selected_genres = st.sidebar.multiselect(
+    "Select Genres",
+    available_genres,
+    default=available_genres
+)
+
+# Apply filters
+filtered_df = df[df["popularity"] >= min_popularity].copy()
+
+if selected_genres:
+    filtered_df = filtered_df[
+        filtered_df["track_genre"].isin(selected_genres)
+    ]
+
+if filtered_df.empty:
+    st.warning("No songs match the selected filters. Change your filters.")
     st.stop()
 
+# --------------------------------------------------
+# MOOD DETECTION
+# --------------------------------------------------
 
-# ==================================================
-# DATA CLEANING
-# ==================================================
+def detect_mood(row):
+    energy = row["energy"]
+    valence = row["valence"]
 
-df = df.dropna(
-    subset=["track_name", "artists"]
-).copy()
+    if energy >= 0.7 and valence >= 0.6:
+        return "Happy & Energetic"
+    elif energy >= 0.7 and valence < 0.4:
+        return "Angry / Intense"
+    elif energy < 0.4 and valence >= 0.6:
+        return "Calm & Happy"
+    elif energy < 0.4 and valence < 0.4:
+        return "Sad / Relaxed"
+    else:
+        return "Balanced"
 
-for col in df.columns:
+filtered_df["mood"] = filtered_df.apply(detect_mood, axis=1)
 
-    if col not in ["track_name", "artists", "track_genre"]:
-        df[col] = pd.to_numeric(
-            df[col],
-            errors="coerce"
-        )
-
-if "popularity" not in df.columns:
-    df["popularity"] = 0
-
-if "track_genre" not in df.columns:
-    df["track_genre"] = "Unknown"
-
-df["track_genre"] = df["track_genre"].fillna("Unknown")
-
-# Keep original dataset for genre analysis.
-# Remove duplicate song records for song-based sections.
-
-songs = df.drop_duplicates(
-    subset=["track_name", "artists"],
-    keep="first"
-).copy()
-
-if "duration_ms" in songs.columns:
-    songs["duration_minutes"] = songs["duration_ms"] / 60000
-
-
-# ==================================================
+# --------------------------------------------------
 # NAVIGATION
-# ==================================================
+# --------------------------------------------------
 
-st.sidebar.divider()
-st.sidebar.header("📌 Navigation")
+st.markdown("### Explore Music")
 
-page = st.sidebar.radio(
-    "Select a Section",
-    [
-        "Dashboard",
-        "Top Songs",
-        "Genre Analysis",
-        "Artist Analysis",
-        "Mood Detection",
-        "Song Recommendations",
-        "Search Songs"
-    ]
+pages = [
+    "Dashboard",
+    "Top Songs",
+    "Genre Analysis",
+    "Artist Analysis",
+    "Mood Detection",
+    "Song Recommendations",
+    "Search Songs",
+    "Playlist Builder",
+    "Download Reports",
+    "Music Insights"
+]
+
+selected_page = st.radio(
+    "Navigation",
+    pages,
+    horizontal=True,
+    label_visibility="collapsed"
 )
 
-st.sidebar.divider()
+st.divider()
 
-st.sidebar.caption(
-    f"Unique songs: {len(songs):,}"
-)
+# --------------------------------------------------
+# 1. DASHBOARD
+# --------------------------------------------------
 
+if selected_page == "Dashboard":
 
-# ==================================================
-# DASHBOARD
-# ==================================================
+    st.title("📊 Music Dashboard")
+    st.write("Your complete overview of the Spotify dataset.")
 
-if page == "Dashboard":
+    col1, col2, col3, col4 = st.columns(4)
 
-    st.header("📊 Music Dashboard")
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric("🎵 Unique Songs", f"{len(songs):,}")
-    c2.metric("🎤 Artists", f"{songs['artists'].nunique():,}")
-    c3.metric("🎼 Genres", f"{df['track_genre'].nunique():,}")
-    c4.metric(
-        "⭐ Average Popularity",
-        f"{songs['popularity'].mean():.1f}"
+    col1.metric("Total Songs", f"{len(filtered_df):,}")
+    col2.metric(
+        "Total Artists",
+        f"{filtered_df['artists'].nunique():,}"
+    )
+    col3.metric(
+        "Total Genres",
+        f"{filtered_df['track_genre'].nunique():,}"
+    )
+    col4.metric(
+        "Average Popularity",
+        f"{filtered_df['popularity'].mean():.1f}"
     )
 
-    st.divider()
+    st.subheader("Popularity Distribution")
 
-    left, right = st.columns(2)
+    fig = px.histogram(
+        filtered_df,
+        x="popularity",
+        nbins=20,
+        title="Song Popularity Distribution"
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
-    with left:
+    col1, col2 = st.columns(2)
 
-        st.subheader("Top 10 Popular Songs")
+    with col1:
+        st.subheader("Top Genres")
 
-        top = songs.nlargest(10, "popularity")
-
-        fig = px.bar(
-            top,
-            x="popularity",
-            y="track_name",
-            orientation="h",
-            title="Most Popular Songs"
-        )
-
-        fig.update_layout(
-            yaxis=dict(autorange="reversed")
-        )
-
-        st.plotly_chart(
-            style_chart(fig),
-            use_container_width=True
-        )
-
-    with right:
-
-        st.subheader("Top 10 Genres")
-
-        genres = (
-            df["track_genre"]
+        genre_counts = (
+            filtered_df["track_genre"]
             .value_counts()
             .head(10)
             .reset_index()
         )
+        genre_counts.columns = ["Genre", "Songs"]
 
-        genres.columns = ["Genre", "Songs"]
-
-        fig = px.pie(
-            genres,
-            names="Genre",
-            values="Songs",
-            title="Songs by Genre"
+        fig = px.bar(
+            genre_counts,
+            x="Songs",
+            y="Genre",
+            orientation="h",
+            title="Top 10 Genres"
         )
+        st.plotly_chart(fig, use_container_width=True)
 
-        st.plotly_chart(
-            style_chart(fig),
-            use_container_width=True
+    with col2:
+        st.subheader("Top Artists")
+
+        artist_counts = (
+            filtered_df["artists"]
+            .value_counts()
+            .head(10)
+            .reset_index()
         )
+        artist_counts.columns = ["Artist", "Songs"]
 
-    st.subheader("Dataset Preview")
+        fig = px.bar(
+            artist_counts,
+            x="Songs",
+            y="Artist",
+            orientation="h",
+            title="Top 10 Artists"
+        )
+        st.plotly_chart(fig, use_container_width=True)
 
-    show_table(songs.head(10))
+# --------------------------------------------------
+# 2. TOP SONGS
+# --------------------------------------------------
 
+elif selected_page == "Top Songs":
 
-# ==================================================
-# TOP SONGS
-# ==================================================
+    st.title("🔥 Top Songs")
 
-elif page == "Top Songs":
-
-    st.header("🔥 Top Popular Songs")
-
-    limit = st.slider(
-        "Number of songs",
+    top_n = st.slider(
+        "Number of songs to display",
         5, 50, 10
     )
 
-    top = songs.nlargest(
-        limit,
-        "popularity"
+    top_songs = filtered_df.sort_values(
+        "popularity",
+        ascending=False
+    ).head(top_n)
+
+    st.dataframe(
+        top_songs[
+            ["track_name", "artists", "track_genre", "popularity"]
+        ],
+        use_container_width=True,
+        hide_index=True
     )
-
-    columns = [
-        col for col in [
-            "track_name",
-            "artists",
-            "popularity",
-            "track_genre"
-        ]
-        if col in top.columns
-    ]
-
-    show_table(top[columns], height=450)
-
-    st.subheader("Popularity Chart")
 
     fig = px.bar(
-        top,
-        x="track_name",
-        y="popularity",
-        title=f"Top {limit} Popular Songs"
+        top_songs,
+        x="popularity",
+        y="track_name",
+        color="track_genre",
+        orientation="h",
+        title="Most Popular Songs"
     )
+    st.plotly_chart(fig, use_container_width=True)
 
-    st.plotly_chart(
-        style_chart(fig),
-        use_container_width=True
-    )
+# --------------------------------------------------
+# 3. GENRE ANALYSIS
+# --------------------------------------------------
 
+elif selected_page == "Genre Analysis":
 
-# ==================================================
-# GENRE ANALYSIS
-# ==================================================
+    st.title("🎼 Genre Analysis")
 
-elif page == "Genre Analysis":
-
-    st.header("🎼 Genre Analysis")
-
-    genre_counts = (
-        df["track_genre"]
-        .value_counts()
+    genre_data = (
+        filtered_df.groupby("track_genre")
+        .agg(
+            Total_Songs=("track_name", "count"),
+            Average_Popularity=("popularity", "mean"),
+            Average_Energy=("energy", "mean"),
+            Average_Danceability=("danceability", "mean")
+        )
         .reset_index()
     )
 
-    genre_counts.columns = ["Genre", "Song Records"]
-
-    fig = px.bar(
-        genre_counts.head(20),
-        x="Genre",
-        y="Song Records",
-        title="Top 20 Genres by Song Records"
+    genre_data = genre_data.sort_values(
+        "Total_Songs",
+        ascending=False
     )
-
-    st.plotly_chart(
-        style_chart(fig),
-        use_container_width=True
-    )
-
-    if "popularity" in df.columns:
-
-        genre_popularity = (
-            df.groupby("track_genre")["popularity"]
-            .mean()
-            .sort_values(ascending=False)
-            .head(20)
-            .reset_index()
-        )
-
-        genre_popularity.columns = [
-            "Genre",
-            "Average Popularity"
-        ]
-
-        fig = px.bar(
-            genre_popularity,
-            x="Genre",
-            y="Average Popularity",
-            title="Average Popularity by Genre"
-        )
-
-        st.plotly_chart(
-            style_chart(fig),
-            use_container_width=True
-        )
 
     st.subheader("Genre Statistics")
-
-    show_table(genre_counts)
-
-
-# ==================================================
-# ARTIST ANALYSIS
-# ==================================================
-
-elif page == "Artist Analysis":
-
-    st.header("🎤 Artist Analysis")
-
-    artist_counts = (
-        songs["artists"]
-        .value_counts()
-        .head(20)
-        .reset_index()
+    st.dataframe(
+        genre_data.round(2),
+        use_container_width=True,
+        hide_index=True
     )
-
-    artist_counts.columns = [
-        "Artist",
-        "Unique Songs"
-    ]
 
     fig = px.bar(
-        artist_counts,
-        x="Artist",
-        y="Unique Songs",
-        title="Top 20 Artists"
+        genre_data.head(15),
+        x="track_genre",
+        y="Total_Songs",
+        color="Average_Popularity",
+        title="Songs Across Genres"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+    fig = px.scatter(
+        genre_data,
+        x="Average_Energy",
+        y="Average_Danceability",
+        size="Total_Songs",
+        color="track_genre",
+        title="Genre Energy vs Danceability"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+# --------------------------------------------------
+# 4. ARTIST ANALYSIS
+# --------------------------------------------------
+
+elif selected_page == "Artist Analysis":
+
+    st.title("🎤 Artist Analysis")
+
+    artist_list = sorted(
+        filtered_df["artists"].dropna().unique().tolist()
     )
 
-    st.plotly_chart(
-        style_chart(fig),
-        use_container_width=True
+    selected_artist = st.selectbox(
+        "Choose an Artist",
+        artist_list
     )
 
-    st.subheader("Search Artist")
+    artist_data = filtered_df[
+        filtered_df["artists"] == selected_artist
+    ]
 
-    artist_search = st.text_input(
-        "Enter artist name"
+    st.subheader(f"Songs by {selected_artist}")
+
+    col1, col2 = st.columns(2)
+
+    col1.metric("Total Songs", len(artist_data))
+    col2.metric(
+        "Average Popularity",
+        f"{artist_data['popularity'].mean():.1f}"
     )
 
-    if artist_search:
+    st.dataframe(
+        artist_data[
+            ["track_name", "track_genre", "popularity"]
+        ].sort_values("popularity", ascending=False),
+        use_container_width=True,
+        hide_index=True
+    )
 
-        result = songs[
-            songs["artists"].str.contains(
-                artist_search,
-                case=False,
-                na=False,
-                regex=False
-            )
-        ]
+    fig = px.bar(
+        artist_data.sort_values("popularity", ascending=False).head(15),
+        x="track_name",
+        y="popularity",
+        title=f"Popularity of Songs by {selected_artist}"
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
-        if not result.empty:
+# --------------------------------------------------
+# 5. MOOD DETECTION
+# --------------------------------------------------
 
-            st.success(
-                f"Found {len(result)} unique songs."
-            )
+elif selected_page == "Mood Detection":
 
-            show_table(
-                result[
-                    ["track_name", "artists", "popularity", "track_genre"]
-                ]
-            )
+    st.title("😊 Music Mood Detection")
 
-        else:
-            st.warning("No matching artist found.")
+    mood_list = sorted(filtered_df["mood"].unique())
 
+    selected_mood = st.selectbox(
+        "Choose a Mood",
+        mood_list
+    )
 
-# ==================================================
-# MOOD DETECTION
-# ==================================================
+    mood_data = filtered_df[
+        filtered_df["mood"] == selected_mood
+    ]
 
-elif page == "Mood Detection":
+    st.success(
+        f"Found {len(mood_data)} songs for the mood: {selected_mood}"
+    )
 
-    st.header("😊 Music Mood Detection")
+    st.dataframe(
+        mood_data[
+            ["track_name", "artists", "track_genre",
+             "energy", "valence", "mood"]
+        ].head(100),
+        use_container_width=True,
+        hide_index=True
+    )
 
-    if not {"energy", "valence"}.issubset(songs.columns):
+    fig = px.scatter(
+        filtered_df,
+        x="energy",
+        y="valence",
+        color="mood",
+        hover_data=["track_name", "artists"],
+        title="Music Mood Map"
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
-        st.warning(
-            "Mood detection requires energy and valence columns."
-        )
+# --------------------------------------------------
+# 6. SONG RECOMMENDATIONS
+# --------------------------------------------------
 
-    else:
+elif selected_page == "Song Recommendations":
 
-        def detect_mood(row):
+    st.title("✨ Song Recommendations")
 
-            energy = row["energy"]
-            valence = row["valence"]
+    song_labels = (
+        filtered_df["track_name"] + " — " + filtered_df["artists"]
+    )
 
-            if pd.isna(energy) or pd.isna(valence):
-                return "Unknown"
+    song_indices = list(filtered_df.index)
 
-            if energy >= 0.65 and valence >= 0.55:
-                return "Happy & Energetic"
+    selected_song_label = st.selectbox(
+        "Select a Song You Like",
+        song_labels.tolist()
+    )
 
-            elif energy >= 0.65:
-                return "Angry / Intense"
+    selected_index = song_labels[
+        song_labels == selected_song_label
+    ].index[0]
 
-            elif valence >= 0.55:
-                return "Relaxed & Positive"
-
-            else:
-                return "Sad / Calm"
-
-        songs["mood"] = songs.apply(
-            detect_mood,
-            axis=1
-        )
-
-        mood_counts = (
-            songs["mood"]
-            .value_counts()
-            .reset_index()
-        )
-
-        mood_counts.columns = ["Mood", "Songs"]
-
-        left, right = st.columns(2)
-
-        with left:
-
-            fig = px.pie(
-                mood_counts,
-                names="Mood",
-                values="Songs",
-                title="Mood Distribution"
-            )
-
-            st.plotly_chart(
-                style_chart(fig),
-                use_container_width=True
-            )
-
-        with right:
-
-            st.subheader("Mood Statistics")
-            show_table(mood_counts)
-
-        selected = st.selectbox(
-            "Choose a mood",
-            mood_counts["Mood"].tolist()
-        )
-
-        result = songs[
-            songs["mood"] == selected
-        ]
-
-        st.subheader(f"Songs: {selected}")
-
-        show_table(
-            result[
-                ["track_name", "artists", "popularity", "mood"]
-            ].head(50)
-        )
-
-
-# ==================================================
-# SONG RECOMMENDATIONS
-# ==================================================
-
-elif page == "Song Recommendations":
-
-    st.header("🤖 Song Recommendations")
-
-    features = [
+    feature_columns = [
         "danceability",
         "energy",
         "valence",
@@ -739,176 +729,266 @@ elif page == "Song Recommendations":
         "speechiness"
     ]
 
-    available = [
-        col for col in features
-        if col in songs.columns
-    ]
+    features = filtered_df[feature_columns].fillna(0)
 
-    if len(available) < 2:
+    if len(filtered_df) > 1:
 
-        st.warning(
-            "At least two audio feature columns are required."
+        scaler = StandardScaler()
+        scaled_features = scaler.fit_transform(features)
+
+        neighbors = NearestNeighbors(
+            n_neighbors=min(6, len(filtered_df))
+        )
+
+        neighbors.fit(scaled_features)
+
+        selected_position = filtered_df.index.get_loc(selected_index)
+
+        distances, indices = neighbors.kneighbors(
+            [scaled_features[selected_position]]
+        )
+
+        recommended_positions = [
+            i for i in indices[0]
+            if i != selected_position
+        ]
+
+        recommendations = filtered_df.iloc[
+            recommended_positions[:5]
+        ]
+
+        st.subheader("Recommended Songs")
+
+        st.dataframe(
+            recommendations[
+                ["track_name", "artists", "track_genre", "popularity"]
+            ],
+            use_container_width=True,
+            hide_index=True
         )
 
     else:
+        st.warning("Not enough songs available for recommendations.")
 
-        rec_data = songs.dropna(
-            subset=available
-        ).copy()
+# --------------------------------------------------
+# 7. SEARCH SONGS
+# --------------------------------------------------
 
-        if len(rec_data) < 2:
+elif selected_page == "Search Songs":
 
-            st.warning(
-                "Not enough complete song records for recommendations."
-            )
+    st.title("🔎 Search Songs")
 
-        else:
-
-            options = (
-                rec_data["track_name"]
-                + " — "
-                + rec_data["artists"]
-            ).tolist()
-
-            selected = st.selectbox(
-                "Choose a song",
-                options
-            )
-
-            if st.button("🎧 Find Similar Songs"):
-
-                index = options.index(selected)
-
-                scaler = StandardScaler()
-
-                scaled = scaler.fit_transform(
-                    rec_data[available]
-                )
-
-                model = NearestNeighbors(
-                    n_neighbors=min(6, len(rec_data)),
-                    metric="euclidean"
-                )
-
-                model.fit(scaled)
-
-                distances, indices = model.kneighbors(
-                    [scaled[index]]
-                )
-
-                recommended = rec_data.iloc[
-                    indices[0][1:]
-                ]
-
-                st.subheader("Recommended Songs")
-
-                show_table(
-                    recommended[
-                        [
-                            "track_name",
-                            "artists",
-                            "track_genre",
-                            "popularity"
-                        ]
-                    ]
-                )
-
-                st.success(
-                    "Recommendations generated using audio features!"
-                )
-
-
-# ==================================================
-# SEARCH SONGS
-# ==================================================
-
-elif page == "Search Songs":
-
-    st.header("🔍 Search Songs")
-
-    query = st.text_input(
-        "Enter song or artist name",
-        placeholder="Search here..."
+    search_text = st.text_input(
+        "Enter a song name or artist name"
     )
 
-    genre_options = [
-        "All Genres"
-    ] + sorted(
-        songs["track_genre"].dropna().unique().tolist()
-    )
-
-    genre = st.selectbox(
-        "Filter by genre",
-        genre_options
-    )
-
-    result = songs.copy()
-
-    if query:
-
-        result = result[
-            result["track_name"].str.contains(
-                query,
-                case=False,
-                na=False,
-                regex=False
+    if search_text:
+        search_results = filtered_df[
+            filtered_df["track_name"].str.contains(
+                search_text, case=False, na=False
             )
             |
-            result["artists"].str.contains(
-                query,
-                case=False,
-                na=False,
-                regex=False
+            filtered_df["artists"].str.contains(
+                search_text, case=False, na=False
             )
         ]
 
-    if genre != "All Genres":
+        st.write(f"Found {len(search_results)} matching songs.")
 
-        result = result[
-            result["track_genre"] == genre
-        ]
+        st.dataframe(
+            search_results[
+                ["track_name", "artists", "track_genre", "popularity"]
+            ],
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.info("Type a song or artist name to search.")
 
-    st.write(
-        f"### Found {len(result):,} unique songs"
+# --------------------------------------------------
+# 8. PLAYLIST BUILDER
+# --------------------------------------------------
+
+elif selected_page == "Playlist Builder":
+
+    st.title("🎵 Playlist Builder")
+
+    song_labels = (
+        filtered_df["track_name"] + " — " + filtered_df["artists"]
+    ).tolist()
+
+    selected_song = st.selectbox(
+        "Select a Song to Add",
+        song_labels
     )
 
-    display_columns = [
-        col for col in [
-            "track_name",
-            "artists",
-            "track_genre",
-            "popularity",
-            "danceability",
-            "energy",
-            "valence",
-            "tempo"
-        ]
-        if col in result.columns
-    ]
+    if st.button("➕ Add to Playlist"):
+        if selected_song not in st.session_state.playlist:
+            st.session_state.playlist.append(selected_song)
+            st.success("Song added to your playlist!")
+        else:
+            st.warning("This song is already in your playlist.")
 
-    if not result.empty:
+    st.subheader("Your Playlist")
 
-        show_table(
-            result[display_columns].head(200),
-            height=500
+    if st.session_state.playlist:
+
+        for number, song in enumerate(
+            st.session_state.playlist, start=1
+        ):
+            st.write(f"{number}. {song}")
+
+        playlist_df = pd.DataFrame({
+            "Playlist Songs": st.session_state.playlist
+        })
+
+        st.download_button(
+            "⬇️ Download Playlist",
+            playlist_df.to_csv(index=False),
+            file_name="my_spotify_playlist.csv",
+            mime="text/csv"
         )
 
+        if st.button("🗑️ Clear Playlist"):
+            st.session_state.playlist = []
+            st.rerun()
+
     else:
+        st.info("Your playlist is empty. Add some songs!")
 
-        st.warning("No matching songs found.")
+# --------------------------------------------------
+# 9. DOWNLOAD REPORTS
+# --------------------------------------------------
 
+elif selected_page == "Download Reports":
 
-# ==================================================
+    st.title("📥 Download Reports")
+
+    st.write(
+        "Download the filtered Spotify dataset and music analysis report."
+    )
+
+    st.subheader("Download Dataset")
+
+    csv_data = filtered_df.to_csv(index=False)
+
+    st.download_button(
+        "⬇️ Download CSV Report",
+        csv_data,
+        file_name="spotify_music_report.csv",
+        mime="text/csv"
+    )
+
+    st.subheader("Download Text Summary")
+
+    summary = f"""
+SPOTIFY MUSIC INSIGHTS REPORT
+
+Total Songs: {len(filtered_df)}
+Total Artists: {filtered_df['artists'].nunique()}
+Total Genres: {filtered_df['track_genre'].nunique()}
+
+Average Popularity: {filtered_df['popularity'].mean():.2f}
+Average Energy: {filtered_df['energy'].mean():.2f}
+Average Danceability: {filtered_df['danceability'].mean():.2f}
+Average Valence: {filtered_df['valence'].mean():.2f}
+
+TOP 5 SONGS:
+{filtered_df.nlargest(5, 'popularity')[['track_name', 'artists']].to_string(index=False)}
+
+TOP 5 GENRES:
+{filtered_df['track_genre'].value_counts().head(5).to_string()}
+"""
+
+    st.download_button(
+        "⬇️ Download TXT Report",
+        summary,
+        file_name="spotify_music_summary.txt",
+        mime="text/plain"
+    )
+
+# --------------------------------------------------
+# 10. MUSIC INSIGHTS
+# --------------------------------------------------
+
+elif selected_page == "Music Insights":
+
+    st.title("💡 Music Insights")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Average Energy",
+        f"{filtered_df['energy'].mean():.2f}"
+    )
+
+    col2.metric(
+        "Average Danceability",
+        f"{filtered_df['danceability'].mean():.2f}"
+    )
+
+    col3.metric(
+        "Average Valence",
+        f"{filtered_df['valence'].mean():.2f}"
+    )
+
+    st.subheader("Audio Feature Correlation")
+
+    correlation_columns = [
+        "popularity", "energy", "valence",
+        "danceability", "tempo", "acousticness"
+    ]
+
+    correlation = filtered_df[
+        correlation_columns
+    ].corr()
+
+    fig = px.imshow(
+        correlation,
+        text_auto=True,
+        aspect="auto",
+        title="Correlation Between Music Features"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    st.subheader("Energy vs Popularity")
+
+    fig = px.scatter(
+        filtered_df,
+        x="energy",
+        y="popularity",
+        color="track_genre",
+        hover_data=["track_name", "artists"],
+        title="Does Energy Affect Song Popularity?"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    st.subheader("Danceability vs Popularity")
+
+    fig = px.scatter(
+        filtered_df,
+        x="danceability",
+        y="popularity",
+        color="track_genre",
+        hover_data=["track_name", "artists"],
+        title="Danceability and Popularity"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+# --------------------------------------------------
 # FOOTER
-# ==================================================
+# --------------------------------------------------
 
 st.divider()
 
 st.markdown(
     f"""
-    <div style="text-align:center; color:{MUTED};">
-        🎵 Spotify Music Insights |
-        Music Data Analysis Project
+    <div style="text-align:center; color:{muted}; padding:10px;">
+        🎧 Spotify Music Insights |
+        Built using Python, Streamlit, Pandas and Plotly
     </div>
     """,
     unsafe_allow_html=True
