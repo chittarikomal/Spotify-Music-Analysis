@@ -1,12 +1,6 @@
-<<<<<<< HEAD
+
 streamlit
 pandas
 numpy
 plotly
-=======
-streamlit
-pandas
-numpy
-plotly
->>>>>>> 33a405178ff2e32f572d8934146346be1f5adeee
 scikit-learn
